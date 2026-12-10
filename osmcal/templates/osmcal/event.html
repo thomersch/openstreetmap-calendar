@@ -18,9 +18,7 @@
 		{% leaflet_js %}
 		{% leaflet_css %}
 		<script>
-			/* Leaflet's own marker icon autodetection breaks once static files are
-			   served under hashed filenames (ManifestStaticFilesStorage), so the
-			   default icon URLs are set explicitly here. */
+			L.Icon.Default.imagePath = "";
 			L.Icon.Default.mergeOptions({
 				iconUrl: "{% static 'leaflet/images/marker-icon.png' %}",
 				iconRetinaUrl: "{% static 'leaflet/images/marker-icon-2x.png' %}",
