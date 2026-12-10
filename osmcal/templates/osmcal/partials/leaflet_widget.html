@@ -15,17 +15,7 @@
         {{ module }}.precision = options.djoptions.precision;
         (new {{ geometry_field_class}}({{ module }})).addTo(map);
 
-        function updateLocation() {
-            appData.{{ id_css }}_geojson = document.getElementById("{{ id_css }}").value;
-        };
-
-        map.on('draw:created', function(e) {
-            updateLocation();
-        })
-        map.on('draw:editstop', function(e) {
-            updateLocation();
-        })
-        updateLocation(); // In case a marker is already present.
+        map.on('draw:created draw:editstop', dispatchLocationChange);
 
         {% block callback %}{% endblock callback %}
     };

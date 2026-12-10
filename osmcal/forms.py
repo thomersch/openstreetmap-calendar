@@ -26,7 +26,7 @@ class TimezoneField(forms.Field):
 
     def validate(self, value):
         if not value:
-            raise ValidationError("no value", code="required")
+            raise ValidationError("Please pick a time zone for events without a location.", code="required")
 
 
 class QuestionForm(forms.ModelForm):

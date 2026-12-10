@@ -100,6 +100,22 @@ class EditEventTimezoneTest(AuthenticatedTestCase):
         self.assertNotIn("hidden", content[select_start:select_end])
 
 
+class NewEventTimezoneTest(AuthenticatedTestCase):
+    def test_new_event_has_no_default_timezone(self):
+        resp = self.client.get("/event/add/")
+
+        self.assertRegex(resp.content.decode(), r'<select name="timezone"[^>]*>\s*<option value="">')
+
+    def test_missing_timezone_is_reported(self):
+        resp = self.client.post(
+            "/event/add/",
+            event_form_data(name="Online Meetup", start="2027-09-20 18:00:00", kind="MEET"),
+        )
+
+        self.assertContains(resp, "Please pick a time zone for events without a location.")
+        self.assertFalse(Event.objects.exists())
+
+
 class EventListTest(TestCase):
     def test_location_out_of_range(self):
         # Based on Sentry report OSM-CALENDAR-1W

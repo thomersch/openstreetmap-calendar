@@ -144,12 +144,10 @@
 					fs.save(marker);
 					marker.editing.enable();
 					leafletmap.fireEvent(L.Draw.Event.EDITSTOP);
-					dispatchLocationChange();
 
 					marker.on('dragend', function(e) {
 						fs.save(marker);
 						leafletmap.fireEvent(L.Draw.Event.EDITSTOP);
-						dispatchLocationChange();
 					});
 				}
 			});
