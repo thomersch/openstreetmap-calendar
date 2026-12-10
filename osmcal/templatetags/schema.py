@@ -1,10 +1,13 @@
 import json
 
 from django import template
+from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 from osmcal.models import Event
 
 register = template.Library()
+
+_SCRIPT_ESCAPES = str.maketrans({"<": "\\u003C", ">": "\\u003E", "&": "\\u0026"})
 
 
 def _build_address(location_address):
@@ -79,4 +82,5 @@ def schema_block(evt):
     if evt.link:
         data["url"] = evt.link
 
-    return mark_safe("""<script type="application/ld+json">{}</script>""".format(json.dumps(data)))
+    json_str = json.dumps(data).translate(_SCRIPT_ESCAPES)
+    return format_html('<script type="application/ld+json">{}</script>', mark_safe(json_str))

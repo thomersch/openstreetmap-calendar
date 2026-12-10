@@ -29,7 +29,7 @@
 				var marker = new L.marker([{{ event.location.y }}, {{ event.location.x }}]);
 				/* jshint ignore:end */
 				marker.addTo(e.detail.map);
-				marker.bindPopup("{{ event.location_detailed_addr }}");
+				marker.bindPopup("{{ event.location_detailed_addr|force_escape|escapejs }}");
 				e.detail.map.setView(marker.getLatLng(), 12);
 			});
 		</script>
