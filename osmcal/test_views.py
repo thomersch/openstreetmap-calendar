@@ -1,9 +1,10 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 import pytz
 from django.contrib.auth import get_user_model
 from django.forms import formset_factory
 from django.test import Client, TestCase
+from django.utils import timezone
 
 from osmcal import forms
 from osmcal.models import Event
@@ -114,6 +115,36 @@ class NewEventTimezoneTest(AuthenticatedTestCase):
 
         self.assertContains(resp, "Please pick a time zone for events without a location.")
         self.assertFalse(Event.objects.exists())
+
+
+class WholeDayEventTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.year = timezone.now().year + 1
+        cls.event = Event.objects.create(
+            name="All-day meetup",
+            start=datetime(cls.year, 1, 2, 10, tzinfo=UTC),
+            end=datetime(cls.year, 1, 2, 18, tzinfo=UTC),
+            whole_day=True,
+            kind="MEET",
+            timezone="UTC",
+        )
+
+    def test_single_day_event_with_times_displays_date_only(self):
+        resp = self.client.get(f"/event/{self.event.id}/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertRegex(resp.content.decode(), rf'event-single-date">\s*2nd January {self.year} \(UTC\)\s*</div>')
+
+    def test_api_human_date_omits_times_for_single_whole_day(self):
+        for version in ("v1", "v2"):
+            with self.subTest(version=version):
+                resp = self.client.get(f"/api/{version}/events/", headers={"Accept-Language": "en"})
+                self.assertEqual(resp.status_code, 200)
+                date = resp.json()[0]["date"]
+                self.assertEqual(date["human"], f"2nd January {self.year} (UTC)")
+                self.assertTrue(date["whole_day"])
+                end = self.event.end if version == "v2" else self.event.end.replace(tzinfo=None)
+                self.assertEqual(datetime.fromisoformat(date["end"]), end)
 
 
 class EventListTest(TestCase):
