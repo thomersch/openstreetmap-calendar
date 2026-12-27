@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import UTC, datetime
 
 from django.template.loader import render_to_string
 from django.test import SimpleTestCase
@@ -46,6 +46,33 @@ class DateFormatTest(SimpleTestCase):
             ),
             "2nd January 16:00 – 18:00",
         )
+
+    def test_dateformat_whole_day_same_day_with_times(self):
+        evt = MockEvent(
+            start=datetime(year=self.cur.year, month=1, day=2, hour=16),
+            end=datetime(year=self.cur.year, month=1, day=2, hour=18),
+            whole_day=True,
+        )
+        self.assertEqual(self._fmt(evt), "2nd January")
+        with translation.override("de-DE"):
+            self.assertEqual(self._fmt_loca(evt), "2. Januar")
+
+    def test_dateformat_whole_day_same_local_day(self):
+        evt = MockEvent(
+            start=datetime(year=self.cur.year, month=1, day=1, hour=23, minute=30, tzinfo=UTC),
+            end=datetime(year=self.cur.year, month=1, day=2, hour=17, tzinfo=UTC),
+            whole_day=True,
+        )
+        evt.timezone = "Europe/Berlin"
+        self.assertEqual(self._fmt(evt), "2nd January")
+
+    def test_dateformat_whole_day_multiday_with_times(self):
+        evt = MockEvent(
+            start=datetime(year=self.cur.year, month=1, day=2, hour=16),
+            end=datetime(year=self.cur.year, month=1, day=3, hour=18),
+            whole_day=True,
+        )
+        self.assertEqual(self._fmt(evt), "2nd January – 3rd January")
 
     def test_dateformat_start_end_with_time_multiday(self):
         self.assertEqual(

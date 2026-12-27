@@ -4,7 +4,8 @@
 	{% if not event.whole_day %}
 		 {{ event.start|date:"G:i" }}
 	{% endif %}
-	{% if event.end and event.start|date:"jFY" == event.end|date:"jFY" %} – {{ event.end|date:"G:i" }}
+	{% if event.end and event.start|date:"jFY" == event.end|date:"jFY" %}
+		{% if not event.whole_day %} – {{ event.end|date:"G:i" }}{% endif %}
 	{% elif event.end %}
 		 – {{ event.end|date:day_fmt }}{% if event.end|date:"Y" != current_year %} {{ event.end|date:"Y" }}{% endif %}
 		{% if not event.whole_day %}
