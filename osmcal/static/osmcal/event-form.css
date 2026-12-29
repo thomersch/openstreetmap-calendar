@@ -155,7 +155,18 @@
 .event-question-choices {
 	list-style-type: none;
 	margin: 0;
+	min-width: 0;
 	padding: 0;
+}
+
+.event-question-choices li {
+	align-items: center;
+	display: flex;
+	gap: .5em;
+}
+
+.event-question-choices input {
+	min-width: 0;
 }
 
 .event-question-choice-button {

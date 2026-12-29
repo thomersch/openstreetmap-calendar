@@ -1,7 +1,7 @@
 class SurveyForm extends HTMLElement {
   connectedCallback() {
     this._questions = window.appData && window.appData.questions ? window.appData.questions : [];
-    this._initialCount = this._questions.length;
+    this._initialCount = this._questions.filter((q) => q.frozen).length;
     this.render();
   }
 
@@ -23,8 +23,17 @@ class SurveyForm extends HTMLElement {
     this.render();
   }
 
-  _choiceLines(q) {
-    return (q.choices || []).map((c) => c.text || "").join("\n");
+  _deleteChoice(qi, ci) {
+    this._syncFromDOM();
+    this._questions[qi].choices.splice(ci, 1);
+    this.render();
+  }
+
+  _updateChoices(qi) {
+    const lines = this._questions[qi].choices.map((c) => (c.text || "").trim()).filter(Boolean);
+    this.querySelector(`textarea[name="questions-${qi}-choices"]`).value = lines.join("\n");
+    const first = this.querySelector(`input[data-q="${qi}"][data-ci="0"]`);
+    if (first) first.setCustomValidity(lines.length ? "" : "Enter at least one choice.");
   }
 
   _syncFromDOM() {
@@ -66,6 +75,7 @@ class SurveyForm extends HTMLElement {
                 <div class="event-question-form-block">
                     <h3>Question ${index + 1}${!question.frozen ? ` <button data-action="delete-question" data-q="${index}" class="btn-mini btn-negative" formnovalidate style="float:right">Delete Question</button>` : ""}</h3>
                     ${question.frozen ? '<div class="event-question-form-helptext" style="margin-bottom:1em;">Existing Questions cannot be changed.</div>' : ""}
+                    ${question.errors?.length ? `<div class="event-form-error" role="alert">${this._esc(question.errors.join(" "))}</div>` : ""}
                     <div class="event-question-line">
                         <label for="id_questions-${index}-question_text" class="event-question-label">Question Text</label>
                         <input name="questions-${index}-question_text" id="id_questions-${index}-question_text"
@@ -104,13 +114,18 @@ class SurveyForm extends HTMLElement {
           html += `<li><input value="${this._esc(choice.text || "")}"
                         ${question.frozen ? "disabled" : ""}
                         class="event-question-input"
-                        data-q="${index}" data-ci="${ci}"></li>`;
+                        data-q="${index}" data-ci="${ci}" aria-label="Choice ${ci + 1}">`;
+          if (!question.frozen && question.choices.length > 1) {
+            html += `<button type="button" data-action="delete-choice" data-q="${index}" data-choice="${ci}"
+                            class="btn-mini btn-negative" aria-label="Remove choice ${ci + 1}">Remove</button>`;
+          }
+          html += "</li>";
         });
         html += "</ul>";
         if (!question.frozen) {
           html += `<button data-action="add-choice" data-q="${index}" class="btn-mini event-question-choice-button" formnovalidate>Add Choice</button>`;
         }
-        html += `<textarea name="questions-${index}-choices" hidden>${this._esc(this._choiceLines(question))}</textarea>
+        html += `<textarea name="questions-${index}-choices" hidden></textarea>
                     </div>`;
       }
 
@@ -157,6 +172,16 @@ class SurveyForm extends HTMLElement {
       });
     });
 
+    this.querySelectorAll('[data-action="delete-choice"]').forEach((btn) => {
+      btn.addEventListener("click", () => {
+        this._deleteChoice(parseInt(btn.dataset.q), parseInt(btn.dataset.choice));
+      });
+    });
+
+    this._questions.forEach((question, qi) => {
+      if (question.type === "CHOI") this._updateChoices(qi);
+    });
+
     // Update choice textarea live without re-rendering
     this.querySelectorAll("[data-ci]").forEach((input) => {
       input.addEventListener("input", () => {
@@ -164,17 +189,15 @@ class SurveyForm extends HTMLElement {
         const ci = parseInt(input.dataset.ci);
         if (this._questions[qi]?.choices?.[ci] !== undefined) {
           this._questions[qi].choices[ci].text = input.value;
-          const ta = this.querySelector(`textarea[name="questions-${qi}-choices"]`);
-          if (ta) ta.value = this._choiceLines(this._questions[qi]);
+          this._updateChoices(qi);
         }
       });
     });
 
     // Re-render on answer type change to show/hide choices section
     this.querySelectorAll('[data-q-field="type"]').forEach((select) => {
-      select.addEventListener("change", (e) => {
-        const qi = parseInt(select.dataset.q);
-        this._questions[qi].type = e.target.value;
+      select.addEventListener("change", () => {
+        this._syncFromDOM();
         this.render();
       });
     });

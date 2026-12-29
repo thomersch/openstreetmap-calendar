@@ -360,7 +360,7 @@ class EditEvent(View):
         question_formset = QuestionFormSet(request.POST, prefix="questions")
         return question_formset
 
-    def _questions_json(self, questions):
+    def _questions_json(self, questions, drafts=()):
         q = []
         for question in questions:
             q.append(
@@ -370,6 +370,17 @@ class EditEvent(View):
                     "mandatory": question.mandatory,
                     "choices": [{"text": x.text} for x in question.choices.all()],
                     "frozen": True,
+                }
+            )
+        for draft in drafts:
+            lines = (draft["choices"].value() or "").splitlines()
+            q.append(
+                {
+                    "text": draft["question_text"].value(),
+                    "type": draft["answer_type"].value(),
+                    "mandatory": draft["mandatory"].value(),
+                    "choices": [{"text": line} for line in lines] or [{}],
+                    "errors": [error for errors in draft.errors.values() for error in errors],
                 }
             )
         return json.dumps(q)
@@ -422,7 +433,8 @@ class EditEvent(View):
         if event_id is not None:
             form = forms.EventForm(request.POST, instance=Event.objects.get(id=event_id))
 
-        if form.is_valid():
+        drafts = [qf for qf in question_formset.extra_forms if qf.has_changed()]
+        if form.is_valid() and all(qf.is_valid() for qf in drafts):
             if request.user.is_banned:
                 # User is shadow-banned, let's pretend the event got saved
                 # and display a fake rendered page for them.
@@ -434,30 +446,22 @@ class EditEvent(View):
                     },
                 )
 
-            questions_data = []
-            question_formset.is_valid()
-            for qf in question_formset:
-                questions_data.append(qf.cleaned_data)
-
             if event_id is None:
                 evt = Event.objects.create(**form.cleaned_data)
                 evt.created_by = request.user
                 evt.save()
                 EventLog.objects.create(created_by=request.user, event=evt, data=form.to_json())
-
-                for qd in questions_data:
-                    self._save_question_data(evt, qd)
             else:
-                evt = Event.objects.get(id=event_id)
-                new_questions = questions_data[question_formset.initial_form_count() :]
-                for question in new_questions:
-                    self._save_question_data(evt, question)
-                form.save()
+                evt = form.save()
                 EventLog.objects.create(created_by=request.user, event_id=event_id, data=form.to_json())
 
-            return redirect(reverse("event", kwargs={"event_id": event_id or evt.id}))
+            for draft in drafts:
+                self._save_question_data(evt, draft.cleaned_data)
+            return redirect(reverse("event", kwargs={"event_id": evt.id}))
 
-        return self.render(request, {"form": form, "question_formset": question_formset})
+        evt = form.instance if event_id is not None else None
+        questions = self._questions_json(evt.questions.all() if evt else [], drafts)
+        return self.render(request, {"form": form, "questions": questions, "event": evt})
 
 
 class DuplicateEvent(EditEvent):

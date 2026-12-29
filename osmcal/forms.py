@@ -4,7 +4,6 @@ from typing import Dict, Iterable
 import babel.dates
 import pytz
 from django import forms
-from django.contrib.postgres.forms import SimpleArrayField
 from django.forms import ValidationError
 from django.forms.widgets import DateTimeInput, TextInput
 
@@ -30,10 +29,15 @@ class TimezoneField(forms.Field):
 
 
 class QuestionForm(forms.ModelForm):
-    choices = SimpleArrayField(forms.CharField())
+    choices = forms.CharField(required=False)
 
     def clean_choices(self):
-        return [x for x in self.cleaned_data["choices"][0].splitlines() if x]
+        if self.cleaned_data.get("answer_type") != "CHOI":
+            return []
+        choices = [line.strip() for line in self.cleaned_data["choices"].splitlines() if line.strip()]
+        if not choices:
+            raise ValidationError("Enter at least one choice.")
+        return choices
 
     class Meta:
         model = models.ParticipationQuestion

@@ -1,3 +1,4 @@
+import json
 from datetime import datetime
 
 import pytz
@@ -98,6 +99,52 @@ class EditEventTimezoneTest(AuthenticatedTestCase):
         select_start = content.index("<select")
         select_end = content.index(">", select_start)
         self.assertNotIn("hidden", content[select_start:select_end])
+
+
+class EventSurveyTest(AuthenticatedTestCase):
+    def survey_data(self, choices, index=0):
+        prefix = f"questions-{index}-"
+        data = event_form_data(name="Mapathon", start="2027-09-20 18:00:00", kind="MEET", timezone="UTC")
+        data["questions-INITIAL_FORMS"] = index
+        data["questions-TOTAL_FORMS"] = index + 1
+        data[prefix + "question_text"] = "Where?"
+        data[prefix + "answer_type"] = "CHOI"
+        data[prefix + "mandatory"] = "on"
+        data[prefix + "choices"] = choices
+        return data
+
+    def test_blank_lines_are_ignored_and_commas_preserved(self):
+        resp = self.client.post("/event/add/", self.survey_data(" \n Paris, France\r\n\t \r\nLondon\n"))
+        self.assertEqual(resp.status_code, 302)
+        question = Event.objects.get().questions.get()
+        self.assertEqual(list(question.choices.values_list("text", flat=True)), ["Paris, France", "London"])
+
+    def test_choice_question_needs_at_least_one_option(self):
+        for choices in ("", " \r\n \t "):
+            with self.subTest(choices=choices):
+                resp = self.client.post("/event/add/", self.survey_data(choices))
+                self.assertContains(resp, "Enter at least one choice.")
+                self.assertFalse(Event.objects.exists())
+
+    def test_adding_choices_keeps_existing_questions(self):
+        data = self.survey_data("")
+        data["questions-0-answer_type"] = "TEXT"
+        del data["questions-0-choices"]
+        self.assertEqual(self.client.post("/event/add/", data).status_code, 302)
+        event = Event.objects.get()
+        original = event.questions.get()
+        url = f"/event/{event.id}/change/"
+        resp = self.client.post(url, self.survey_data("", index=1))
+        self.assertContains(resp, "Enter at least one choice.")
+        existing, draft = json.loads(resp.context["questions"])
+        self.assertTrue(existing["frozen"])
+        self.assertEqual(draft["text"], "Where?")
+        self.assertTrue(draft["mandatory"])
+        self.assertEqual(draft["choices"], [{}])
+        self.assertEqual(list(event.questions.all()), [original])
+        self.assertEqual(self.client.post(url, self.survey_data("Online", index=1)).status_code, 302)
+        self.assertEqual(event.questions.get(answer_type="TEXT"), original)
+        self.assertEqual(event.questions.get(answer_type="CHOI").choices.get().text, "Online")
 
 
 class NewEventTimezoneTest(AuthenticatedTestCase):
