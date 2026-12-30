@@ -2,6 +2,8 @@
 
 {% load leaflet_tags static tz %}
 
+{% block title %}{{ page_title }} | {{ block.super }}{% endblock %}
+
 {% block head %}
 	{{ block.super }}
 	{% include "osmcal/partials/no_index.html" %}
@@ -24,12 +26,12 @@
 {% endblock %}
 
 {% block content %}
-	{% if page_title %}<h1>{{ page_title }}</h1>{% endif %}
 	<form id="event-main-form" method="POST">
 		{% csrf_token %}
 
 		{% timezone tz %}
 		<section class="event-form">
+			<h1>{{ page_title }}</h1>
 			{% for field in form %}
 			<div class="event-form-line{% if field.errors %} event-form-error{% endif %}">
 				<label for="{{ field.id_for_label }}" class="event-form-leading-label">{{ field.label }}</label>
