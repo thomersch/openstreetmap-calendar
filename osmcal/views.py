@@ -390,6 +390,7 @@ class EditEvent(View):
             ctx["tz"] = ctx["event"].timezone
         except (AttributeError, KeyError):
             ctx["tz"] = UTC
+        ctx["page_title"] = "Edit Event" if ctx["form"].instance.pk else "New Event"
         return render(request, "osmcal/event_form.html", ctx)
 
     @method_decorator(login_required)
@@ -499,7 +500,7 @@ class DuplicateEvent(EditEvent):
         form.add_error("start", "please set")
         if old_evt.end:
             form.add_error("end", "please set")
-        return self.render(request, {"form": form, "page_title": "New Event"})
+        return self.render(request, {"form": form})
 
 
 class HideEventBase(View):
